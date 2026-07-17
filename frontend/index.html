@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0">
+
+<title>V AI Stock System</title>
+
+<style>
+
+/* ===================================
+   Global
+=================================== */
+
+*{
+
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+
+    font-family:
+        "Segoe UI",
+        Arial,
+        sans-serif;
+
+}
+
+body{
+
+    background:#050505;
+
+    color:white;
+
+    min-height:100vh;
+
+    overflow-x:hidden;
+
+}
+
+
+/* ===================================
+   Background
+=================================== */
+
+body::before{
+
+    content:"";
+
+    position:fixed;
+
+    top:0;
+    left:0;
+
+    width:100%;
+    height:100%;
+
+    background:
+
+        radial-gradient(
+
+            circle at center,
+
+            rgba(180,0,0,0.23),
+
+            transparent 70%
+
+        );
+
+    z-index:-1;
+
+}
+
+
+/* ===================================
+   Header
+=================================== */
+
+.header{
+
+    text-align:center;
+
+    padding-top:50px;
+
+}
+
+.brain{
+
+    font-size:80px;
+
+    animation:pulse 2s infinite;
+
+}
+
+.logo{
+
+    margin-top:10px;
+
+    font-size:75px;
+
+    font-weight:bold;
+
+    color:#cc0000;
+
+    text-shadow:
+
+        0 0 10px #cc0000,
+
+        0 0 35px #550000;
+
+}
+
+.subtitle{
+
+    margin-top:10px;
+
+    color:#999;
+
+    letter-spacing:5px;
+
+}
+
+
+/* ===================================
+   Main Panel
+=================================== */
+
+.panel{
+
+    width:85%;
+
+    max-width:1100px;
+
+    margin:40px auto;
+
+    padding:40px;
+
+    background:#111;
+
+    border-radius:25px;
+
+    border:1px solid #550000;
+
+    box-shadow:
+
+        0 0 25px rgba(255,0,0,0.25);
+
+}
+
+
+/* ===================================
+   Section Title
+=================================== */
+
+.section-title{
+
+    text-align:center;
+
+    color:#dd5555;
+
+    margin:25px 0 18px;
+
+    font-size:20px;
+
+    letter-spacing:2px;
+
+}
+
+
+/* ===================================
+   Buttons
+=================================== */
+
+.button-group{
+
+    text-align:center;
+
+    margin-bottom:25px;
+
+}
+
+.btn{
+
+    background:#770000;
+
+    color:white;
+
+    border:none;
+
+    border-radius:12px;
+
+    padding:15px 28px;
+
+    margin:10px;
+
+    font-size:17px;
+
+    cursor:pointer;
+
+    transition:.3s;
+
+    min-width:175px;
+
+}
+
+.btn:hover{
+
+    background:#cc0000;
+
+    transform:translateY(-3px);
+
+    box-shadow:
+
+        0 0 18px rgba(255,0,0,.7);
+
+}
+
+
+/* ===================================
+   Status Terminal
+=================================== */
+
+.status{
+
+    margin-top:35px;
+
+    min-height:230px;
+
+    background:#090909;
+
+    border-left:5px solid #aa0000;
+
+    padding:18px;
+
+    color:#dddddd;
+
+    font-size:15px;
+
+    line-height:1.8;
+
+    overflow-y:auto;
+
+    white-space:pre-wrap;
+
+    font-family:
+        Consolas,
+        monospace;
+
+}
+
+
+/* Scroll Bar */
+
+.status::-webkit-scrollbar{
+
+    width:8px;
+
+}
+
+.status::-webkit-scrollbar-thumb{
+
+    background:#aa0000;
+
+    border-radius:20px;
+
+}
+
+
+/* Table */
+
+table{
+
+    width:100%;
+
+    border-collapse:collapse;
+
+}
+
+th{
+
+    color:#ff6666;
+
+    padding:10px;
+
+    border-bottom:1px solid #444;
+
+}
+
+td{
+
+    padding:10px;
+
+    border-bottom:1px solid #222;
+
+}
+
+
+/* ===================================
+   Animation
+=================================== */
+
+@keyframes pulse{
+
+    0%{
+
+        transform:scale(1);
+
+    }
+
+    50%{
+
+        transform:scale(1.08);
+
+    }
+
+    100%{
+
+        transform:scale(1);
+
+    }
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<!-- ==========================
+     Header
+========================== -->
+
+<div class="header">
+
+    <div class="brain">
+        🧠
+    </div>
+
+    <div class="logo">
+        V
+    </div>
+
+    <div class="subtitle">
+        AI STOCK INTELLIGENCE
+    </div>
+
+</div>
+
+<!-- ==========================
+     Main Panel
+========================== -->
+
+<div class="panel">
+
+<!-- ==========================
+     Data Center
+========================== -->
+<div class="section-title">
+
+    📂 DATA CENTER
+
+</div>
+
+<div class="button-group">
+
+    <button
+        class="btn"
+        onclick="loadFinMind()"
+    >
+        讀取 FinMind
+    </button>
+
+    <button
+        class="btn"
+        onclick="loadFugle()"
+    >
+        讀取 Fugle
+    </button>
+
+    <button
+        class="btn"
+        onclick="loadRecommend()"
+    >
+        ⭐ 今日 AI 推薦
+    </button>
+
+</div>
+
+
+
+<!-- ==========================
+     AI TRAINING CENTER
+========================== -->
+
+<div class="section-title">
+
+    🧠 AI TRAINING CENTER
+
+</div>
+
+<div class="button-group">
+
+    <button
+        class="btn"
+        onclick="createLabel()"
+    >
+        建立 Label
+    </button>
+
+    <button
+        class="btn"
+        onclick="trainModel()"
+    >
+        訓練 XGBoost
+    </button>
+
+</div>
+
+
+
+<!-- ==========================
+     STRATEGY CENTER
+========================== -->
+
+<div class="section-title">
+
+    📈 AI STRATEGY CENTER
+
+</div>
+
+<div class="button-group">
+
+    <button
+        class="btn"
+        onclick="predictToday()"
+    >
+        今日 AI 選股
+    </button>
+
+    <button
+        class="btn"
+        onclick="runBacktest()"
+    >
+        策略回測
+    </button>
+
+</div>
+
+
+
+<!-- ==========================
+     TERMINAL
+========================== -->
+
+<div
+    id="status"
+    class="status"
+>
+
+🚀 Vagus AI System Ready
+
+────────────────────────────
+
+等待使用者操作...
+
+</div>
+
+</div>
+
+
+
+<script>
+
+/* ==========================
+   API
+========================== */
+
+const API =
+    "http://127.0.0.1:8000";
+
+
+let timer;
+
+let count = 0;
+
+
+/* ==========================
+   Terminal
+========================== */
+
+function terminal(text){
+
+    const box =
+        document.getElementById("status");
+
+    box.innerHTML +=
+        "\n" + text;
+
+    box.scrollTop =
+        box.scrollHeight;
+
+}
+
+
+/* ==========================
+   Loading
+========================== */
+
+function startLoading(text){
+
+    const box =
+        document.getElementById("status");
+
+    box.innerHTML =
+        "⏳ " + text;
+
+    count = 0;
+
+    timer = setInterval(()=>{
+
+        count++;
+
+        let dots =
+            ".".repeat(count % 4);
+
+        box.innerHTML =
+            "⏳ " + text + dots;
+
+    },500);
+
+}
+
+
+function stopLoading(){
+
+    clearInterval(timer);
+
+}
+
+
+/* ==========================
+   Universal API
+========================== */
+
+async function callAPI(url,text){
+
+    try{
+
+        startLoading(text);
+
+        const res =
+            await fetch(
+                API + url,
+                {
+                    method:"POST"
+                }
+            );
+
+        const data =
+            await res.json();
+
+        stopLoading();
+
+        document
+            .getElementById("status")
+            .innerHTML =
+            "✅ " +
+            (data.message || "完成");
+
+        console.log(data);
+
+    }
+
+    catch(error){
+
+        stopLoading();
+
+        console.error(error);
+
+        document
+            .getElementById("status")
+            .innerHTML =
+            "❌ 執行失敗";
+
+    }
+
+}
+
+
+/* ==========================
+   Data Center
+========================== */
+
+function loadFinMind(){
+
+    callAPI(
+        "/load-finmind",
+        "FinMind下載中"
+    );
+
+}
+
+
+function loadFugle(){
+
+    callAPI(
+        "/load-fugle",
+        "Fugle下載中"
+    );
+
+}
+//========================
+// AI Training
+//========================
+
+function createLabel(){
+
+    callAPI(
+        "/create-label",
+        "建立Label中"
+    );
+
+}
+
+function trainModel(){
+
+    callAPI(
+        "/train-model",
+        "XGBoost訓練中"
+    );
+
+}
+
+
+//========================
+// Strategy
+//========================
+
+function predictToday(){
+
+    loadRecommend();
+
+}
+
+function runBacktest(){
+
+    callAPI(
+        "/backtest",
+        "AI回測中"
+    );
+
+}
+
+
+//========================
+// 今日推薦
+//========================
+
+async function loadRecommend(){
+
+    try{
+
+        startLoading("AI分析中");
+
+        const res = await fetch(
+            API + "/recommend"
+        );
+
+        const data = await res.json();
+
+        stopLoading();
+
+        let html = "";
+
+        html += "<h2 style='color:#ff6666'>★★★★★ 今日 AI 推薦 ★★★★★</h2>";
+
+        html += "<br>";
+
+        html += "<div>日期：" + data.date + "</div>";
+
+        html += "<br>";
+
+        html += "<table style='width:100%;border-collapse:collapse;'>";
+
+        html += `
+        <tr style="
+            color:#ff6666;
+            border-bottom:1px solid #444;
+        ">
+            <th align="left">股票</th>
+            <th align="left">價格</th>
+            <th align="left">AI Score</th>
+        </tr>
+        `;
+
+        data.recommend.forEach(stock=>{
+
+            html += `
+            <tr style="
+                border-bottom:1px solid #222;
+                height:38px;
+            ">
+                <td>${stock.stock}</td>
+                <td>${stock.close}</td>
+                <td style="color:#00ff99;">
+                    ${(stock.score*100).toFixed(2)}%
+                </td>
+            </tr>
+            `;
+
+        });
+
+        html += "</table>";
+
+        document.getElementById("status").innerHTML =
+            html;
+
+    }
+
+    catch(e){
+
+        stopLoading();
+
+        console.error(e);
+
+        document.getElementById("status").innerHTML =
+            "<span class='error'>❌ AI推薦失敗</span>";
+
+    }
+
+}
+
+</script>
+
+</body>
+
+</html>
