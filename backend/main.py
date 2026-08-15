@@ -1,39 +1,54 @@
 from fastapi import FastAPI
-
 from fastapi.middleware.cors import CORSMiddleware
-
 from fastapi.staticfiles import StaticFiles
-
 from dotenv import load_dotenv
 
 from backend.api.finmind import download_finmind_data
 from backend.api.recommend import get_recommendation
 
 import os
-
+import sys
 import subprocess
+from pathlib import Path
+
+
+# =====================================
+# 基本路徑
+# =====================================
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = BASE_DIR / "frontend"
+
+
+# =====================================
+# ENV
+# =====================================
 
 load_dotenv()
 
-app = FastAPI()
+
+# =====================================
+# FastAPI
+# =====================================
+
+app = FastAPI(
+    title="V AI Stock API",
+    version="1.0.0"
+)
+
 
 # =====================================
 # CORS
 # =====================================
 
 app.add_middleware(
-
     CORSMiddleware,
-
     allow_origins=["*"],
-
     allow_credentials=True,
-
     allow_methods=["*"],
-
     allow_headers=["*"]
-
 )
+
 
 # =====================================
 # Root
@@ -41,13 +56,10 @@ app.add_middleware(
 
 @app.get("/")
 def root():
-
     return {
-
-        "message":
-        "V API Running"
-
+        "message": "V API Running"
     }
+
 
 # =====================================
 # ENV TEST
@@ -55,16 +67,11 @@ def root():
 
 @app.get("/test-env")
 def test_env():
-
     return {
-
-        "fugle_loaded":
-        os.getenv("FUGLE_API_KEY") is not None,
-
-        "finmind_loaded":
-        os.getenv("FINMIND_TOKEN") is not None
-
+        "fugle_loaded": os.getenv("FUGLE_API_KEY") is not None,
+        "finmind_loaded": os.getenv("FINMIND_TOKEN") is not None
     }
+
 
 # =====================================
 # FinMind
@@ -72,8 +79,8 @@ def test_env():
 
 @app.post("/load-finmind")
 def load_finmind():
-
     return download_finmind_data()
+
 
 # =====================================
 # Fugle
@@ -81,101 +88,88 @@ def load_finmind():
 
 @app.post("/load-fugle")
 def load_fugle():
-
     return {
-
-        "message":
-        "Fugle開發中"
-
+        "message": "Fugle開發中"
     }
+
+
 # =====================================
 # AI Recommendation
 # =====================================
 
 @app.get("/recommend")
 def recommend():
-
     return get_recommendation()
+
+
+# =====================================
+# 執行 Python 腳本工具
+# =====================================
+
+def run_script(script_name):
+    script_path = BASE_DIR / script_name
+
+    result = subprocess.run(
+        [sys.executable, str(script_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8"
+    )
+
+    return {
+        "success": result.returncode == 0,
+        "output": result.stdout,
+        "error": result.stderr
+    }
+
+
+# =====================================
+# Create Label
+# =====================================
 
 @app.post("/create-label")
 def create_label():
+    return run_script("create_label.py")
 
-    result = subprocess.run(
-        ["python", "create_label.py"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8"
-    )
 
-    return {
-        "success": result.returncode == 0,
-        "output": result.stdout,
-        "error": result.stderr
-    }
+# =====================================
+# Train Model
+# =====================================
 
 @app.post("/train-model")
 def train_model():
+    return run_script("train_model.py")
 
-    result = subprocess.run(
-        ["python", "train_model.py"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8"
-    )
 
-    return {
-        "success": result.returncode == 0,
-        "output": result.stdout,
-        "error": result.stderr
-    }
+# =====================================
+# Predict Today
+# =====================================
 
 @app.post("/predict-today")
 def predict_today():
+    return run_script("predict_today.py")
 
-    result = subprocess.run(
-        ["python", "predict_today.py"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8"
-    )
 
-    return {
-        "success": result.returncode == 0,
-        "output": result.stdout,
-        "error": result.stderr
-    }
+# =====================================
+# Backtest
+# =====================================
 
 @app.post("/backtest")
 def backtest():
+    return run_script("backtest.py")
 
-    result = subprocess.run(
-        ["python", "backtest.py"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8"
-    )
 
-    return {
-        "success": result.returncode == 0,
-        "output": result.stdout,
-        "error": result.stderr
-    }
 # =====================================
 # Frontend
 # =====================================
 
-app.mount(
+if FRONTEND_DIR.exists():
 
-    "/web",
-
-    StaticFiles(
-
-        directory="frontend",
-
-        html=True
-
-    ),
-
-    name="frontend"
-
-)
+    app.mount(
+        "/web",
+        StaticFiles(
+            directory=str(FRONTEND_DIR),
+            html=True
+        ),
+        name="frontend"
+    )

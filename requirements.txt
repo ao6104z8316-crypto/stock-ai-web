@@ -3,6 +3,8 @@ uvicorn[standard]
 python-dotenv
 pandas
 numpy
-requests
 scikit-learn
 xgboost
+requests
+finmind
+fugle-marketdata
