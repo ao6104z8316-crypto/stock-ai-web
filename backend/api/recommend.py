@@ -6,52 +6,145 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 
+
 import pandas as pd
 import joblib
 
 from feature_engine import create_features
 
 
-# ==========================
-# Model
-# ==========================
+# ==========================================================
+# Paths
+# ==========================================================
 
-MODEL_PATH = "models/xgb_model.pkl"
+MODEL_PATH = (
+    ROOT
+    /
+    "models"
+    /
+    "xgb_model.pkl"
+)
+
+
+FINMIND_DATA_PATH = (
+    ROOT
+    /
+    "data"
+    /
+    "merged"
+    /
+    "stock_data.csv"
+)
+
+
+FUGLE_DATA_PATH = (
+    ROOT
+    /
+    "data"
+    /
+    "fugle"
+    /
+    "fugle_stock_data.csv"
+)
+
+
+# ==========================================================
+# Features
+# ==========================================================
 
 FEATURES = [
 
     "ma5",
+
     "ma20",
+
     "ma60",
+
     "ma_trend",
+
     "green_streak",
+
     "volume_ratio",
+
     "ATR",
+
     "volatility"
 
 ]
 
 
-# ==========================
-# Recommendation API
-# ==========================
-
-def get_recommendation():
-
-    print("\n====================")
-    print("🧠 AI Recommendation")
-    print("====================")
+TOP_N = 5
 
 
-    # ----------------------
-    # 讀取股票資料
-    # ----------------------
+# ==========================================================
+# Model Cache
+# ==========================================================
 
-    print("📂 讀取 stock_data.csv")
+_model = None
+
+
+def get_model():
+
+    global _model
+
+
+    if _model is None:
+
+        print(
+            "🤖 Loading XGBoost Model"
+        )
+
+
+        _model = joblib.load(
+            MODEL_PATH
+        )
+
+
+        print(
+            "✅ Model Loaded"
+        )
+
+
+    return _model
+
+
+# ==========================================================
+# Generic Recommendation
+# ==========================================================
+
+def build_recommendation(
+    data_path,
+    source
+):
+
+    print()
+    print("=" * 60)
+    print(
+        f"🧠 AI Recommendation - {source}"
+    )
+    print("=" * 60)
+
+
+    # ------------------------------------------------------
+    # File Check
+    # ------------------------------------------------------
+
+    if not data_path.exists():
+
+        raise FileNotFoundError(
+            f"{source} 資料不存在："
+            f"{data_path}"
+        )
+
+
+    # ------------------------------------------------------
+    # Load Data
+    # ------------------------------------------------------
 
     df = pd.read_csv(
-        "data/merged/stock_data.csv"
+        data_path
     )
+
 
     print(
         "資料筆數：",
@@ -59,150 +152,384 @@ def get_recommendation():
     )
 
 
-    # 日期格式
-
     df["date"] = pd.to_datetime(
         df["date"]
     )
 
 
-    # ----------------------
-    # 建立 Feature
-    # ----------------------
+    # ------------------------------------------------------
+    # Clean
+    # ------------------------------------------------------
 
-    print("🔧 建立 Features")
+    df = df[
 
-    df = create_features(df)
+        (
+            df["open"] > 0
+        )
 
-    df = df.dropna().copy()
+        &
+
+        (
+            df["high"] > 0
+        )
+
+        &
+
+        (
+            df["low"] > 0
+        )
+
+        &
+
+        (
+            df["close"] > 0
+        )
+
+    ].copy()
+
+
+    # ------------------------------------------------------
+    # Features
+    # ------------------------------------------------------
 
     print(
-        "Feature完成：",
-        len(df)
+        "🔧 建立 Features"
     )
 
 
-    # ----------------------
-    # 載入模型
-    # ----------------------
-
-    print("🤖 載入 AI 模型")
-
-    model = joblib.load(
-        MODEL_PATH
+    df = create_features(
+        df
     )
 
-    print("模型載入完成")
-        # ----------------------
-    # AI 評分
-    # ----------------------
 
-    print("📊 計算 AI Score")
-
-    df["AI_score"] = model.predict_proba(
-        df[FEATURES]
-    )[:, 1]
-
-    print("AI 評分完成")
+    df = df.dropna(
+        subset=FEATURES
+    ).copy()
 
 
-    # ----------------------
-    # 最新交易日
-    # ----------------------
+    if df.empty:
 
-    latest_date = df["date"].max()
+        raise ValueError(
+            f"{source} 建立 Feature 後沒有有效資料"
+        )
+
+
+    # ------------------------------------------------------
+    # Model
+    # ------------------------------------------------------
+
+    model = get_model()
+
+
+    # ------------------------------------------------------
+    # AI Score
+    # ------------------------------------------------------
+
+    df["AI_score"] = (
+        model.predict_proba(
+            df[FEATURES]
+        )[:, 1]
+    )
+
+
+    # ------------------------------------------------------
+    # Latest Date
+    # ------------------------------------------------------
+
+    latest_date = (
+        df["date"].max()
+    )
+
 
     latest_df = df[
-        df["date"] == latest_date
+
+        df["date"]
+        ==
+        latest_date
+
     ].copy()
+
 
     print(
         "最新交易日：",
         latest_date.date()
     )
 
+
     print(
-        "股票數：",
+        "當日股票數：",
         len(latest_df)
     )
 
 
-    # ----------------------
-    # 排序
-    # ----------------------
+    if latest_df.empty:
+
+        raise ValueError(
+            f"{source} 最新交易日沒有可推薦股票"
+        )
+
+
+    # ------------------------------------------------------
+    # Top 5
+    # ------------------------------------------------------
 
     latest_df = (
+
         latest_df
+
         .sort_values(
             "AI_score",
             ascending=False
         )
-        .head(5)
+
+        .head(
+            TOP_N
+        )
+
         .copy()
+
     )
 
 
-    print("\n★★★★★ 今日 AI 推薦 ★★★★★")
-
-    print(
-        latest_df[
-            [
-                "stock",
-                "close",
-                "AI_score"
-            ]
-        ]
-    )
-        # ----------------------
-    # 回傳 JSON
-    # ----------------------
+    # ------------------------------------------------------
+    # JSON
+    # ------------------------------------------------------
 
     recommend_list = []
 
-    for _, row in latest_df.iterrows():
+
+    for rank, (_, row) in enumerate(
+        latest_df.iterrows(),
+        start=1
+    ):
 
         recommend_list.append({
 
-            "stock": str(row["stock"]),
+            "rank":
+                rank,
 
-            "close": round(
-                float(row["close"]),
-                2
-            ),
+            "stock":
+                str(
+                    row["stock"]
+                ),
 
-            "score": round(
-                float(row["AI_score"]),
-                4
-            )
+            "close":
+                round(
+                    float(
+                        row["close"]
+                    ),
+                    2
+                ),
+
+            "score":
+                round(
+                    float(
+                        row["AI_score"]
+                    ),
+                    4
+                )
 
         })
 
 
-    print("\n====================")
-    print("AI 推薦完成")
-    print("====================")
-
     return {
 
-        "date": latest_date.strftime(
-            "%Y-%m-%d"
-        ),
+        "source":
+            source,
 
-        "count": len(recommend_list),
+        "date":
+            latest_date.strftime(
+                "%Y-%m-%d"
+            ),
 
-        "recommend": recommend_list
+        "count":
+            len(
+                recommend_list
+            ),
+
+        "recommend":
+            recommend_list
 
     }
 
 
-# ==========================
-# 測試用
-# ==========================
+# ==========================================================
+# FinMind Recommendation
+# ==========================================================
+
+def get_finmind_recommendation():
+
+    return build_recommendation(
+
+        FINMIND_DATA_PATH,
+
+        "FinMind"
+
+    )
+
+
+# ==========================================================
+# Fugle Recommendation
+# ==========================================================
+
+def get_fugle_recommendation():
+
+    return build_recommendation(
+
+        FUGLE_DATA_PATH,
+
+        "Fugle"
+
+    )
+
+
+# ==========================================================
+# Backward Compatibility
+# ==========================================================
+
+def get_recommendation():
+
+    return get_finmind_recommendation()
+
+
+# ==========================================================
+# Compare
+# ==========================================================
+
+def get_comparison():
+
+    finmind = (
+        get_finmind_recommendation()
+    )
+
+
+    fugle = (
+        get_fugle_recommendation()
+    )
+
+
+    finmind_list = (
+        finmind["recommend"]
+    )
+
+
+    fugle_list = (
+        fugle["recommend"]
+    )
+
+
+    finmind_symbols = {
+
+        str(item["stock"])
+
+        for item
+        in finmind_list
+
+    }
+
+
+    fugle_symbols = {
+
+        str(item["stock"])
+
+        for item
+        in fugle_list
+
+    }
+
+
+    matched = (
+
+        finmind_symbols
+
+        &
+
+        fugle_symbols
+
+    )
+
+
+    # ------------------------------------------------------
+    # 每一邊保留自己的完整 Top 5
+    # ------------------------------------------------------
+
+    finmind_result = []
+
+
+    for item in finmind_list:
+
+        row = item.copy()
+
+        row["matched"] = (
+
+            str(
+                row["stock"]
+            )
+
+            in matched
+
+        )
+
+        finmind_result.append(
+            row
+        )
+
+
+    fugle_result = []
+
+
+    for item in fugle_list:
+
+        row = item.copy()
+
+        row["matched"] = (
+
+            str(
+                row["stock"]
+            )
+
+            in matched
+
+        )
+
+        fugle_result.append(
+            row
+        )
+
+
+    return {
+
+        "finmind_date":
+            finmind["date"],
+
+        "fugle_date":
+            fugle["date"],
+
+        "finmind":
+            finmind_result,
+
+        "fugle":
+            fugle_result,
+
+        "matched":
+            sorted(
+                matched
+            ),
+
+        "matched_count":
+            len(
+                matched
+            )
+
+    }
+
+
+# ==========================================================
+# Local Test
+# ==========================================================
 
 if __name__ == "__main__":
 
-    result = get_recommendation()
-
-    print("\nAPI 回傳內容：")
-
-    print(result)
+    print(
+        get_comparison()
+    )

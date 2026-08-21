@@ -235,7 +235,7 @@ body::before{
 
 
 /* ===================================
-   Status Terminal
+   Status / Result
 =================================== */
 
 .status{
@@ -256,6 +256,8 @@ body::before{
 
     line-height:1.8;
 
+    overflow-x:auto;
+
     overflow-y:auto;
 
     white-space:normal;
@@ -273,6 +275,7 @@ body::before{
 .status::-webkit-scrollbar{
 
     width:8px;
+    height:8px;
 }
 
 .status::-webkit-scrollbar-thumb{
@@ -305,6 +308,8 @@ th{
     border-bottom:1px solid #444;
 
     text-align:left;
+
+    white-space:nowrap;
 }
 
 td{
@@ -312,6 +317,8 @@ td{
     padding:12px;
 
     border-bottom:1px solid #222;
+
+    white-space:nowrap;
 }
 
 
@@ -370,6 +377,44 @@ td{
 
 
 /* ===================================
+   Compare Summary
+=================================== */
+
+.compare-summary{
+
+    margin-top:28px;
+
+    padding:20px;
+
+    background:#111;
+
+    border:1px solid #550000;
+
+    border-radius:12px;
+
+    text-align:center;
+}
+
+.compare-summary-title{
+
+    color:#ff6666;
+
+    font-size:19px;
+
+    margin-bottom:10px;
+}
+
+.compare-match-list{
+
+    color:#00ff99;
+
+    font-size:22px;
+
+    font-weight:bold;
+}
+
+
+/* ===================================
    Mobile
 =================================== */
 
@@ -402,6 +447,14 @@ td{
     .btn{
 
         width:100%;
+    }
+
+    th,
+    td{
+
+        padding:8px;
+
+        font-size:13px;
     }
 }
 
@@ -524,18 +577,6 @@ let timer = null;
 let count = 0;
 
 
-/*
- * 先把目前推薦資料暫存在前端。
- *
- * 等 Fugle 推薦 API 完成後，
- * compareSources() 就可以直接拿兩份資料比較。
- */
-
-let finmindRecommendation = [];
-
-let fugleRecommendation = [];
-
-
 /* ==========================================================
    DOM
 ========================================================== */
@@ -611,26 +652,6 @@ function showSuccess(message){
 
 
 /* ==========================================================
-   Show Warning
-========================================================== */
-
-function showWarning(message){
-
-    stopLoading();
-
-    statusBox.innerHTML = `
-
-        <span class="warning">
-
-            ⚠️ ${message}
-
-        </span>
-
-    `;
-}
-
-
-/* ==========================================================
    Show Error
 ========================================================== */
 
@@ -681,7 +702,7 @@ async function callPostAPI(url,text){
         );
 
         console.log(
-            "V AI API Request:"
+            "V AI POST Request:"
         );
 
         console.log(
@@ -726,7 +747,7 @@ async function callPostAPI(url,text){
 
 
         console.log(
-            "V AI API Response:",
+            "V AI POST Response:",
             data
         );
 
@@ -858,7 +879,7 @@ async function loadFinMind(){
 
     catch(error){
 
-        // showError 已經處理
+        // showError 已處理
 
     }
 }
@@ -892,7 +913,7 @@ async function loadFugle(){
 
     catch(error){
 
-        // showError 已經處理
+        // showError 已處理
 
     }
 }
@@ -900,6 +921,7 @@ async function loadFugle(){
 
 /* ==========================================================
    TODAY AI RECOMMENDATION
+   現階段 /recommend = FinMind Top 5
 ========================================================== */
 
 async function loadRecommend(){
@@ -924,15 +946,6 @@ async function loadRecommend(){
         }
 
 
-        /*
-         * 目前 /recommend 是現有 FinMind
-         * 推薦結果。
-         */
-
-        finmindRecommendation =
-            data.recommend;
-
-
         let html = `
 
             <div class="summary-box">
@@ -940,6 +953,13 @@ async function loadRecommend(){
                 <div class="summary-title">
 
                     ⭐ 今日 AI 推薦
+
+                </div>
+
+                <div>
+
+                    資料源：
+                    ${data.source || "FinMind"}
 
                 </div>
 
@@ -1012,27 +1032,19 @@ async function loadRecommend(){
                     <tr>
 
                         <td>
-
-                            ${index + 1}
-
+                            ${stock.rank ?? index + 1}
                         </td>
 
                         <td>
-
                             ${stock.stock || "-"}
-
                         </td>
 
                         <td>
-
                             ${stock.close ?? "-"}
-
                         </td>
 
                         <td class="success">
-
                             ${score.toFixed(2)}%
-
                         </td>
 
                     </tr>
@@ -1071,112 +1083,41 @@ async function compareSources(){
 
     try{
 
+        const data =
+            await callGetAPI(
+                "/compare",
+                "FinMind / Fugle 交叉比對中"
+            );
 
-        /*
-         * 目前 FinMind 推薦可以直接從
-         * /recommend 取得。
-         */
+
+        /* =========================
+           Data Validation
+        ========================= */
 
         if(
-            !finmindRecommendation ||
-            finmindRecommendation.length === 0
+            !data ||
+            !Array.isArray(data.finmind) ||
+            !Array.isArray(data.fugle)
         ){
 
-            const finmindData =
-                await callGetAPI(
-                    "/recommend",
-                    "取得 FinMind AI 推薦"
-                );
-
-
-            if(
-                finmindData &&
-                Array.isArray(
-                    finmindData.recommend
-                )
-            ){
-
-                finmindRecommendation =
-                    finmindData.recommend;
-            }
+            throw new Error(
+                "後台沒有回傳 FinMind / Fugle 比較資料"
+            );
         }
 
 
-        /*
-         * Fugle 推薦 API 尚未完成。
-         *
-         * 下一階段我們會建立：
-         *
-         * /recommend/fugle
-         *
-         * 然後把結果寫入：
-         *
-         * fugleRecommendation
-         */
+        /* =========================
+           Date Validation
+        ========================= */
+
+        const sameDate =
+            data.finmind_date ===
+            data.fugle_date;
 
 
-        if(
-            !fugleRecommendation ||
-            fugleRecommendation.length === 0
-        ){
-
-            showWarning(
-                "FinMind 推薦資料已取得，但 Fugle AI 推薦功能尚未完成，因此目前無法進行雙資料源交叉比較。"
-            );
-
-            return;
-        }
-
-
-        /*
-         * 轉成股票代號陣列
-         */
-
-        const finmindStocks =
-            finmindRecommendation.map(
-                item =>
-                    String(item.stock)
-            );
-
-
-        const fugleStocks =
-            fugleRecommendation.map(
-                item =>
-                    String(item.stock)
-            );
-
-
-        /*
-         * 合併所有股票
-         */
-
-        const allStocks =
-            [
-                ...new Set(
-                    [
-                        ...finmindStocks,
-                        ...fugleStocks
-                    ]
-                )
-            ];
-
-
-        /*
-         * 找出共同股票
-         */
-
-        const matchedStocks =
-            allStocks.filter(
-                stock =>
-                    finmindStocks.includes(stock)
-                    &&
-                    fugleStocks.includes(stock)
-            );
-
-
-        /*
-         * Build Result
-         */
+        /* =========================
+           Build Header
+        ========================= */
 
         let html = `
 
@@ -1184,38 +1125,46 @@ async function compareSources(){
 
                 <div class="summary-title">
 
-                    🔍 雙資料源交叉比較
+                    🔍 FinMind × Fugle 交叉比較
 
                 </div>
 
                 <div>
 
-                    FinMind 推薦：
-                    ${finmindStocks.length} 檔
+                    FinMind 日期：
+                    ${data.finmind_date || "-"}
 
                 </div>
 
                 <div>
 
-                    Fugle 推薦：
-                    ${fugleStocks.length} 檔
+                    Fugle 日期：
+                    ${data.fugle_date || "-"}
 
                 </div>
 
                 <div>
 
-                    雙源共同推薦：
+                    日期一致：
 
-                    <span class="matched">
-
-                        ${matchedStocks.length} 檔
-
-                    </span>
+                    ${
+                        sameDate
+                            ? "<span class='success'>✅ 是</span>"
+                            : "<span class='error'>❌ 否</span>"
+                    }
 
                 </div>
 
             </div>
 
+        `;
+
+
+        /* =========================
+           Comparison Table
+        ========================= */
+
+        html += `
 
             <table>
 
@@ -1224,7 +1173,7 @@ async function compareSources(){
                     <tr>
 
                         <th>
-                            股票
+                            排名
                         </th>
 
                         <th>
@@ -1232,11 +1181,15 @@ async function compareSources(){
                         </th>
 
                         <th>
+                            FinMind Score
+                        </th>
+
+                        <th>
                             Fugle
                         </th>
 
                         <th>
-                            雙源確認
+                            Fugle Score
                         </th>
 
                     </tr>
@@ -1248,78 +1201,154 @@ async function compareSources(){
         `;
 
 
-        allStocks.forEach(
-            stock => {
+        const maxRows =
+            Math.max(
+                data.finmind.length,
+                data.fugle.length
+            );
 
 
-                const inFinMind =
-                    finmindStocks.includes(
-                        stock
+        for(
+            let i = 0;
+            i < maxRows;
+            i++
+        ){
+
+            const finmind =
+                data.finmind[i];
+
+            const fugle =
+                data.fugle[i];
+
+
+            /* -------------------------
+               FinMind
+            ------------------------- */
+
+            let finmindStock = "-";
+
+            let finmindScore = "-";
+
+
+            if(finmind){
+
+                finmindStock =
+                    String(
+                        finmind.stock
                     );
 
 
-                const inFugle =
-                    fugleStocks.includes(
-                        stock
+                if(finmind.matched){
+
+                    finmindStock +=
+                        " ✅";
+                }
+
+
+                const score =
+                    Number(
+                        finmind.score || 0
                     );
 
 
-                const matched =
-                    inFinMind &&
-                    inFugle;
-
-
-                html += `
-
-                    <tr>
-
-                        <td>
-
-                            ${stock}
-
-                        </td>
-
-                        <td>
-
-                            ${
-                                inFinMind
-                                    ? "✓"
-                                    : "-"
-                            }
-
-                        </td>
-
-                        <td>
-
-                            ${
-                                inFugle
-                                    ? "✓"
-                                    : "-"
-                            }
-
-                        </td>
-
-                        <td
-                            class="${
-                                matched
-                                    ? "matched"
-                                    : ""
-                            }"
-                        >
-
-                            ${
-                                matched
-                                    ? "✅"
-                                    : "-"
-                            }
-
-                        </td>
-
-                    </tr>
-
-                `;
+                finmindScore =
+                    (
+                        score <= 1
+                            ? score * 100
+                            : score
+                    ).toFixed(2)
+                    +
+                    "%";
             }
-        );
+
+
+            /* -------------------------
+               Fugle
+            ------------------------- */
+
+            let fugleStock = "-";
+
+            let fugleScore = "-";
+
+
+            if(fugle){
+
+                fugleStock =
+                    String(
+                        fugle.stock
+                    );
+
+
+                if(fugle.matched){
+
+                    fugleStock +=
+                        " ✅";
+                }
+
+
+                const score =
+                    Number(
+                        fugle.score || 0
+                    );
+
+
+                fugleScore =
+                    (
+                        score <= 1
+                            ? score * 100
+                            : score
+                    ).toFixed(2)
+                    +
+                    "%";
+            }
+
+
+            /* -------------------------
+               Row
+            ------------------------- */
+
+            html += `
+
+                <tr>
+
+                    <td>
+                        ${i + 1}
+                    </td>
+
+                    <td
+                        class="${
+                            finmind &&
+                            finmind.matched
+                                ? "matched"
+                                : ""
+                        }"
+                    >
+                        ${finmindStock}
+                    </td>
+
+                    <td class="success">
+                        ${finmindScore}
+                    </td>
+
+                    <td
+                        class="${
+                            fugle &&
+                            fugle.matched
+                                ? "matched"
+                                : ""
+                        }"
+                    >
+                        ${fugleStock}
+                    </td>
+
+                    <td class="success">
+                        ${fugleScore}
+                    </td>
+
+                </tr>
+
+            `;
+        }
 
 
         html += `
@@ -1330,6 +1359,90 @@ async function compareSources(){
 
         `;
 
+
+        /* =========================
+           Matched Summary
+        ========================= */
+
+        html += `
+
+            <div class="compare-summary">
+
+                <div class="compare-summary-title">
+
+                    🎯 雙源共同推薦
+
+                </div>
+
+        `;
+
+
+        if(
+            Array.isArray(data.matched) &&
+            data.matched.length > 0
+        ){
+
+            html += `
+
+                <div class="compare-match-list">
+
+                    ${data.matched.join("、")}
+
+                </div>
+
+                <div
+                    style="
+                        margin-top:10px;
+                        color:#aaa;
+                    "
+                >
+
+                    共同數量：
+                    ${data.matched_count ?? data.matched.length}
+
+                </div>
+
+            `;
+
+        }else{
+
+            html += `
+
+                <div
+                    style="
+                        color:#aaa;
+                    "
+                >
+
+                    今日兩個資料源沒有共同 Top 5 股票
+
+                </div>
+
+                <div
+                    style="
+                        margin-top:10px;
+                        color:#777;
+                    "
+                >
+
+                    FinMind 與 Fugle 仍各自完整顯示 5 支
+
+                </div>
+
+            `;
+        }
+
+
+        html += `
+
+            </div>
+
+        `;
+
+
+        /* =========================
+           Display
+        ========================= */
 
         statusBox.innerHTML =
             html;

@@ -4,7 +4,17 @@ from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
 from backend.api.finmind import download_finmind_data
-from backend.api.recommend import get_recommendation
+
+from backend.api.fugle import (
+    download_fugle_data
+)
+
+from backend.api.recommend import (
+    get_recommendation,
+    get_finmind_recommendation,
+    get_fugle_recommendation,
+    get_comparison
+)
 
 import os
 import sys
@@ -88,9 +98,8 @@ def load_finmind():
 
 @app.post("/load-fugle")
 def load_fugle():
-    return {
-        "message": "Fugle開發中"
-    }
+
+    return download_fugle_data()
 
 
 # =====================================
@@ -100,6 +109,34 @@ def load_fugle():
 @app.get("/recommend")
 def recommend():
     return get_recommendation()
+# =====================================
+# FinMind Recommendation
+# =====================================
+
+@app.get("/recommend/finmind")
+def recommend_finmind():
+
+    return get_finmind_recommendation()
+
+
+# =====================================
+# Fugle Recommendation
+# =====================================
+
+@app.get("/recommend/fugle")
+def recommend_fugle():
+
+    return get_fugle_recommendation()
+
+
+# =====================================
+# Cross Source Comparison
+# =====================================
+
+@app.get("/compare")
+def compare():
+
+    return get_comparison()
 
 
 # =====================================
