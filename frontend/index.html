@@ -218,6 +218,26 @@ body::before{
 
 }
 
+.btn:active{
+
+    transform:translateY(0);
+
+}
+
+.btn:disabled{
+
+    background:#333;
+
+    color:#777;
+
+    cursor:not-allowed;
+
+    transform:none;
+
+    box-shadow:none;
+
+}
+
 
 /* ===================================
    Status Terminal
@@ -299,6 +319,28 @@ td{
 
 
 /* ===================================
+   Error
+=================================== */
+
+.error{
+
+    color:#ff4444;
+
+}
+
+
+/* ===================================
+   Success
+=================================== */
+
+.success{
+
+    color:#00ff99;
+
+}
+
+
+/* ===================================
    Animation
 =================================== */
 
@@ -324,11 +366,60 @@ td{
 
 }
 
+
+/* ===================================
+   Mobile
+=================================== */
+
+@media(max-width:700px){
+
+    .panel{
+
+        width:95%;
+
+        padding:20px;
+
+    }
+
+    .logo{
+
+        font-size:55px;
+
+    }
+
+    .brain{
+
+        font-size:60px;
+
+    }
+
+    .subtitle{
+
+        font-size:12px;
+
+        letter-spacing:3px;
+
+    }
+
+    .btn{
+
+        width:90%;
+
+        margin:7px auto;
+
+        display:block;
+
+    }
+
+}
+
 </style>
 
 </head>
 
+
 <body>
+
 
 <!-- ==========================
      Header
@@ -350,20 +441,25 @@ td{
 
 </div>
 
+
+
 <!-- ==========================
      Main Panel
 ========================== -->
 
 <div class="panel">
 
+
 <!-- ==========================
      Data Center
 ========================== -->
+
 <div class="section-title">
 
     📂 DATA CENTER
 
 </div>
+
 
 <div class="button-group">
 
@@ -374,12 +470,14 @@ td{
         讀取 FinMind
     </button>
 
+
     <button
         class="btn"
         onclick="loadFugle()"
     >
         讀取 Fugle
     </button>
+
 
     <button
         class="btn"
@@ -402,6 +500,7 @@ td{
 
 </div>
 
+
 <div class="button-group">
 
     <button
@@ -410,6 +509,7 @@ td{
     >
         建立 Label
     </button>
+
 
     <button
         class="btn"
@@ -432,6 +532,7 @@ td{
 
 </div>
 
+
 <div class="button-group">
 
     <button
@@ -440,6 +541,7 @@ td{
     >
         今日 AI 選股
     </button>
+
 
     <button
         class="btn"
@@ -469,28 +571,64 @@ td{
 
 </div>
 
+
 </div>
 
 
 
 <script>
 
-/* ==========================
-   API
-========================== */
+
+/* ==========================================================
+   API CONFIGURATION
+========================================================== */
+
+
+/*
+ * ==========================================================
+ * Railway Backend
+ * ==========================================================
+ *
+ * ⚠️ 非常重要
+ *
+ * 這裡一定要使用你的 Railway Backend Public Domain。
+ *
+ * 你原本寫成：
+ *
+ * https://stock-ai-web-production.up.railway.app-production.up.railway.app
+ *
+ * 是錯誤的。
+ *
+ * 正確是：
+ *
+ * https://stock-ai-web-production.up.railway.app
+ *
+ */
 
 const API =
-    "http://127.0.0.1:8000";
+    "https://stock-ai-web-production.up.railway.app";
 
 
-let timer;
+/* ==========================================================
+   Global Variables
+========================================================== */
+
+let timer = null;
 
 let count = 0;
 
 
-/* ==========================
+/* ==========================================================
+   DOM
+========================================================== */
+
+const statusBox =
+    document.getElementById("status");
+
+
+/* ==========================================================
    Terminal
-========================== */
+========================================================== */
 
 function terminal(text){
 
@@ -506,139 +644,327 @@ function terminal(text){
 }
 
 
-/* ==========================
+/* ==========================================================
    Loading
-========================== */
+========================================================== */
 
 function startLoading(text){
 
     const box =
         document.getElementById("status");
 
+
+    /*
+     * 先清除舊的 timer
+     */
+
+    stopLoading();
+
+
+    /*
+     * 初始文字
+     */
+
     box.innerHTML =
         "⏳ " + text;
 
+
     count = 0;
 
-    timer = setInterval(()=>{
+
+    /*
+     * Loading animation
+     */
+
+    timer = setInterval(() => {
 
         count++;
 
-        let dots =
+
+        const dots =
             ".".repeat(count % 4);
 
+
         box.innerHTML =
-            "⏳ " + text + dots;
+            "⏳ " +
+            text +
+            dots;
+
 
     },500);
 
 }
 
 
+/* ==========================================================
+   Stop Loading
+========================================================== */
+
 function stopLoading(){
 
-    clearInterval(timer);
+    if(timer !== null){
+
+        clearInterval(timer);
+
+        timer = null;
+
+    }
 
 }
 
 
-/* ==========================
+/* ==========================================================
+   Show Success
+========================================================== */
+
+function showSuccess(message){
+
+    stopLoading();
+
+
+    const box =
+        document.getElementById("status");
+
+
+    box.innerHTML =
+        "<span class='success'>✅ " +
+        message +
+        "</span>";
+
+}
+
+
+/* ==========================================================
+   Show Error
+========================================================== */
+
+function showError(error){
+
+    stopLoading();
+
+
+    console.error(
+        "V AI API Error:",
+        error
+    );
+
+
+    const box =
+        document.getElementById("status");
+
+
+    box.innerHTML =
+        "<span class='error'>" +
+        "❌ 執行失敗" +
+        "<br><br>" +
+        error.message +
+        "</span>";
+
+}
+
+
+/* ==========================================================
    Universal API
-========================== */
+========================================================== */
 
 async function callAPI(url,text){
 
     try{
 
+
+        /* -----------------------------------------
+           Loading
+        ----------------------------------------- */
+
         startLoading(text);
+
+
+        /* -----------------------------------------
+           API URL
+        ----------------------------------------- */
+
+        const fullURL =
+            API + url;
+
+
+        console.log(
+            "================================"
+        );
+
+        console.log(
+            "V AI API Request:"
+        );
+
+        console.log(
+            fullURL
+        );
+
+
+        /* -----------------------------------------
+           Request
+        ----------------------------------------- */
 
         const res =
             await fetch(
-                API + url,
+                fullURL,
                 {
-                    method:"POST"
+                    method:"POST",
+
+                    headers:{
+                        "Content-Type":
+                            "application/json",
+
+                        "Accept":
+                            "application/json"
+                    }
                 }
             );
+
+
+        /* -----------------------------------------
+           HTTP Error
+        ----------------------------------------- */
+
+        if(!res.ok){
+
+            const errorText =
+                await res.text();
+
+
+            throw new Error(
+                "HTTP " +
+                res.status +
+                ": " +
+                errorText
+            );
+
+        }
+
+
+        /* -----------------------------------------
+           JSON
+        ----------------------------------------- */
 
         const data =
             await res.json();
 
+
+        console.log(
+            "V AI API Response:",
+            data
+        );
+
+
+        /* -----------------------------------------
+           Stop Loading
+        ----------------------------------------- */
+
         stopLoading();
 
-        document
-            .getElementById("status")
-            .innerHTML =
-            "✅ " +
-            (data.message || "完成");
 
-        console.log(data);
+        /* -----------------------------------------
+           Result
+        ----------------------------------------- */
+
+        const message =
+            data.message ||
+            data.status ||
+            "執行完成";
+
+
+        showSuccess(
+            message
+        );
+
 
     }
 
+
     catch(error){
 
-        stopLoading();
-
-        console.error(error);
-
-        document
-            .getElementById("status")
-            .innerHTML =
-            "❌ 執行失敗";
+        showError(
+            error
+        );
 
     }
 
 }
 
 
-/* ==========================
-   Data Center
-========================== */
+/* ==========================================================
+   DATA CENTER
+========================================================== */
+
+
+/* -----------------------------------------
+   FinMind
+----------------------------------------- */
 
 function loadFinMind(){
 
     callAPI(
         "/load-finmind",
-        "FinMind下載中"
+        "FinMind 下載中"
     );
 
 }
 
+
+/* -----------------------------------------
+   Fugle
+----------------------------------------- */
 
 function loadFugle(){
 
     callAPI(
         "/load-fugle",
-        "Fugle下載中"
+        "Fugle 下載中"
     );
 
 }
-//========================
-// AI Training
-//========================
+
+
+/* ==========================================================
+   AI TRAINING CENTER
+========================================================== */
+
+
+/* -----------------------------------------
+   Create Label
+----------------------------------------- */
 
 function createLabel(){
 
     callAPI(
         "/create-label",
-        "建立Label中"
+        "建立 Label 中"
     );
 
 }
+
+
+/* -----------------------------------------
+   Train Model
+----------------------------------------- */
 
 function trainModel(){
 
     callAPI(
         "/train-model",
-        "XGBoost訓練中"
+        "XGBoost 訓練中"
     );
 
 }
 
 
-//========================
-// Strategy
-//========================
+/* ==========================================================
+   STRATEGY CENTER
+========================================================== */
+
+
+/* -----------------------------------------
+   Predict Today
+----------------------------------------- */
 
 function predictToday(){
 
@@ -646,95 +972,339 @@ function predictToday(){
 
 }
 
+
+/* -----------------------------------------
+   Backtest
+----------------------------------------- */
+
 function runBacktest(){
 
     callAPI(
         "/backtest",
-        "AI回測中"
+        "AI 回測中"
     );
 
 }
 
 
-//========================
-// 今日推薦
-//========================
+/* ==========================================================
+   TODAY AI RECOMMENDATION
+========================================================== */
 
 async function loadRecommend(){
 
     try{
 
-        startLoading("AI分析中");
 
-        const res = await fetch(
-            API + "/recommend"
+        /* -----------------------------------------
+           Loading
+        ----------------------------------------- */
+
+        startLoading(
+            "AI 分析中"
         );
 
-        const data = await res.json();
+
+        /* -----------------------------------------
+           URL
+        ----------------------------------------- */
+
+        const fullURL =
+            API + "/recommend";
+
+
+        console.log(
+            "================================"
+        );
+
+        console.log(
+            "V AI Recommend Request:"
+        );
+
+        console.log(
+            fullURL
+        );
+
+
+        /* -----------------------------------------
+           GET Request
+        ----------------------------------------- */
+
+        const res =
+            await fetch(
+                fullURL,
+                {
+                    method:"GET",
+
+                    headers:{
+                        "Accept":
+                            "application/json"
+                    }
+                }
+            );
+
+
+        /* -----------------------------------------
+           HTTP Error
+        ----------------------------------------- */
+
+        if(!res.ok){
+
+            const errorText =
+                await res.text();
+
+
+            throw new Error(
+                "HTTP " +
+                res.status +
+                ": " +
+                errorText
+            );
+
+        }
+
+
+        /* -----------------------------------------
+           JSON
+        ----------------------------------------- */
+
+        const data =
+            await res.json();
+
+
+        console.log(
+            "V AI Recommend Response:",
+            data
+        );
+
+
+        /* -----------------------------------------
+           Stop Loading
+        ----------------------------------------- */
 
         stopLoading();
+
+
+        /* -----------------------------------------
+           Check Data
+        ----------------------------------------- */
+
+        if(
+            !data ||
+            !data.recommend
+        ){
+
+            throw new Error(
+                "後台沒有回傳 recommend 資料"
+            );
+
+        }
+
+
+        /* -----------------------------------------
+           Build HTML
+        ----------------------------------------- */
 
         let html = "";
 
-        html += "<h2 style='color:#ff6666'>★★★★★ 今日 AI 推薦 ★★★★★</h2>";
 
-        html += "<br>";
-
-        html += "<div>日期：" + data.date + "</div>";
-
-        html += "<br>";
-
-        html += "<table style='width:100%;border-collapse:collapse;'>";
+        /* -----------------------------------------
+           Title
+        ----------------------------------------- */
 
         html += `
-        <tr style="
-            color:#ff6666;
-            border-bottom:1px solid #444;
-        ">
-            <th align="left">股票</th>
-            <th align="left">價格</th>
-            <th align="left">AI Score</th>
-        </tr>
+
+            <h2
+                style="
+                    color:#ff6666;
+                    text-align:center;
+                "
+            >
+
+                ★★★★★
+                今日 AI 推薦
+                ★★★★★
+
+            </h2>
+
         `;
 
-        data.recommend.forEach(stock=>{
 
-            html += `
-            <tr style="
-                border-bottom:1px solid #222;
-                height:38px;
-            ">
-                <td>${stock.stock}</td>
-                <td>${stock.close}</td>
-                <td style="color:#00ff99;">
-                    ${(stock.score*100).toFixed(2)}%
-                </td>
-            </tr>
-            `;
+        html += "<br>";
 
-        });
+
+        /* -----------------------------------------
+           Date
+        ----------------------------------------- */
+
+        html += `
+
+            <div>
+
+                日期：
+                ${data.date || "未知"}
+
+            </div>
+
+        `;
+
+
+        html += "<br>";
+
+
+        /* -----------------------------------------
+           Table
+        ----------------------------------------- */
+
+        html += `
+
+            <table
+                style="
+                    width:100%;
+                    border-collapse:collapse;
+                "
+            >
+
+                <tr
+                    style="
+                        color:#ff6666;
+                        border-bottom:
+                        1px solid #444;
+                    "
+                >
+
+                    <th align="left">
+                        股票
+                    </th>
+
+                    <th align="left">
+                        價格
+                    </th>
+
+                    <th align="left">
+                        AI Score
+                    </th>
+
+                </tr>
+
+        `;
+
+
+        /* -----------------------------------------
+           Recommendation List
+        ----------------------------------------- */
+
+        data.recommend.forEach(
+            stock => {
+
+
+                const score =
+                    Number(
+                        stock.score || 0
+                    ) * 100;
+
+
+                html += `
+
+                    <tr
+                        style="
+                            border-bottom:
+                            1px solid #222;
+
+                            height:38px;
+                        "
+                    >
+
+                        <td>
+
+                            ${stock.stock || "-"}
+
+                        </td>
+
+
+                        <td>
+
+                            ${stock.close ?? "-"}
+
+                        </td>
+
+
+                        <td
+                            style="
+                                color:#00ff99;
+                            "
+                        >
+
+                            ${score.toFixed(2)}%
+
+                        </td>
+
+                    </tr>
+
+                `;
+
+            }
+        );
+
 
         html += "</table>";
 
-        document.getElementById("status").innerHTML =
+
+        /* -----------------------------------------
+           Display
+        ----------------------------------------- */
+
+        document
+            .getElementById("status")
+            .innerHTML =
             html;
+
 
     }
 
-    catch(e){
 
-        stopLoading();
+    catch(error){
 
-        console.error(e);
-
-        document.getElementById("status").innerHTML =
-            "<span class='error'>❌ AI推薦失敗</span>";
+        showError(
+            error
+        );
 
     }
 
 }
 
+
+/* ==========================================================
+   SYSTEM READY
+========================================================== */
+
+console.log(
+    "================================"
+);
+
+console.log(
+    "V AI Stock System"
+);
+
+console.log(
+    "Frontend initialized"
+);
+
+console.log(
+    "Backend API:"
+);
+
+console.log(
+    API
+);
+
+console.log(
+    "================================"
+);
+
+
 </script>
+
 
 </body>
 
